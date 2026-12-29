@@ -250,13 +250,13 @@ insert into public.rundown_items (event_type, time_slot, activity, pic, notes, s
 ('pic', '', 'Handle masalah darurat, bawa emergency kit', 'Emergency Contact', '', 48);
 
 
-insert into public.saving_sources (name, partner_a_amount, partner_b_amount, notes, sort_order) values
-('Gaji / penghasilan tetap', 0, 0, 'Sisihkan dari gaji bulanan', 1),
-('Usaha sampingan / freelance', 0, 0, 'Penghasilan tambahan', 2),
-('THR / Bonus', 0, 0, 'Dibagi rata per bulan', 3),
-('Potong pengeluaran harian', 0, 0, 'Kurangi jajan & makan luar', 4),
-('Investasi / deposito', 0, 0, 'Reksadana, emas, deposito', 5),
-('Bantuan keluarga', 0, 0, 'Jika ada kontribusi orangtua', 6);
+insert into public.saving_sources (name, frequency, partner_a_amount, partner_b_amount, notes, sort_order) values
+('Gaji / penghasilan tetap', 'monthly', 0, 0, 'Sisihkan dari gaji bulanan', 1),
+('Usaha sampingan / freelance', 'monthly', 0, 0, 'Penghasilan tambahan', 2),
+('THR / Bonus', 'once', 0, 0, 'Masuk 1x (THR / bonus tahunan)', 3),
+('Potong pengeluaran harian', 'monthly', 0, 0, 'Kurangi jajan & makan luar', 4),
+('Investasi / deposito', 'monthly', 0, 0, 'Reksadana, emas, deposito', 5),
+('Bantuan keluarga', 'once', 0, 0, 'Jika ada kontribusi orangtua', 6);
 
 
 insert into public.vendors (category, name, phone, instagram, notes, sort_order) values

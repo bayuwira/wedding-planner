@@ -1,31 +1,60 @@
 import Link from "next/link";
-import { ArrowRight, CalendarDays, CheckSquare, CreditCard, Users } from "lucide-react";
-import { daysUntil, summarizeBudget, summarizeGuests } from "@/lib/calc";
-import { getBudgetItems, getChecklist, getGuests, getSettings, getVendorPayments } from "@/lib/db";
-import { formatCompactIdr, formatDateId, formatIdr, PHASE_LABELS } from "@/lib/format";
-
-const PHASE_COLORS = {
-  prewedding: "var(--phase-prewed)",
-  adat: "var(--phase-adat)",
-  resepsi: "var(--phase-resepsi)",
-} as const;
+import {
+  ArrowRight,
+  CalendarClock,
+  CalendarDays,
+  CheckSquare,
+  CreditCard,
+  PiggyBank,
+  StickyNote,
+  Store,
+  Users,
+} from "lucide-react";
+import { buildSavingSchedule, daysUntil, resolveSavingTarget, summarizeBudget, summarizeGuests } from "@/lib/calc";
+import { getBudgetItems, getBudgetPhases, getChecklist, getGuests, getSavingData, getSettings, getVendorPayments } from "@/lib/db";
+import { formatCompactIdr, formatDateId, formatIdr } from "@/lib/format";
 
 export default async function DashboardPage() {
-  const [settings, budgetItems, payments, guests, checklist] = await Promise.all([
+  const [settings, budgetItems, budgetPhases, payments, guests, checklist, savingData] = await Promise.all([
     getSettings(),
     getBudgetItems(),
+    getBudgetPhases(),
     getVendorPayments(),
     getGuests(),
     getChecklist(),
+    getSavingData(),
   ]);
 
-  const budget = summarizeBudget(budgetItems, settings.adat_option);
+  const budget = summarizeBudget(budgetItems, settings.adat_option, budgetPhases);
   const guestStats = summarizeGuests(guests);
   const doneCount = checklist.filter((c) => c.done).length;
   const checklistPct = checklist.length > 0 ? Math.round((doneCount / checklist.length) * 100) : 0;
+
   const vendorTotal = payments.reduce((sum, p) => sum + Number(p.total_amount), 0);
   const vendorPaid = payments.reduce((sum, p) => sum + Number(p.paid_amount), 0);
   const vendorRemaining = Math.max(0, vendorTotal - vendorPaid);
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const overdueVendors = payments.filter(
+    (p) => p.status !== "lunas" && p.deadline !== null && p.deadline < todayIso
+  ).length;
+  const nextVendor = payments.find((p) => p.status !== "lunas" && p.deadline !== null && p.deadline >= todayIso);
+
+  const savingTarget = resolveSavingTarget(
+    Number(settings.saving_target),
+    budget.totalEstimated,
+    settings.saving_sync_budget ?? true,
+    budgetItems.length
+  );
+
+  const savingPlan = buildSavingSchedule(
+    savingTarget,
+    Number(settings.saving_initial),
+    settings.saving_start_month,
+    settings.saving_duration_months,
+    savingData.entries,
+    savingData.sources
+  );
+
   const countdown = daysUntil(settings.wedding_date);
 
   return (
@@ -63,7 +92,7 @@ export default async function DashboardPage() {
             {formatIdr(budget.totalEstimated)}
           </p>
           <p className="mt-1 text-xs text-[var(--ink-faint)]">
-            Mode Adat: {settings.adat_option === "paket" ? "Opsi 1 (Paket)" : "Opsi 2 (Detail)"}
+            {budget.phases.filter((p) => p.itemCount > 0).length} section anggaran aktif
           </p>
         </article>
         <article className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
@@ -92,68 +121,108 @@ export default async function DashboardPage() {
         </article>
       </section>
 
-      {/* Budget breakdown */}
-      <section className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 sm:p-6">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 className="text-sm font-semibold tracking-tight">Alokasi & Realisasi per Fase</h2>
-            <p className="text-xs text-[var(--ink-muted)]">
-              Perbandingan estimasi dan aktual sesuai opsi prosesi adat yang aktif.
-            </p>
+      {/* Budget breakdown & Saving progress */}
+      <div className="grid gap-4 lg:grid-cols-[1.5fr_1fr]">
+        <section className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-semibold tracking-tight">Alokasi & Realisasi per Fase</h2>
+              <p className="text-xs text-[var(--ink-muted)]">
+                Perbandingan estimasi dan aktual sesuai opsi prosesi adat yang aktif.
+              </p>
+            </div>
+            <span className="tabular rounded-full bg-[var(--surface-subtle)] px-2.5 py-1 text-xs font-medium text-[var(--ink-muted)]">
+              {budget.paidPct}% dibayar
+            </span>
           </div>
-          <span className="tabular rounded-full bg-[var(--surface-subtle)] px-2.5 py-1 text-xs font-medium text-[var(--ink-muted)]">
-            {budget.paidPct}% dibayar
-          </span>
-        </div>
 
-        {/* Stacked allocation bar */}
-        <div className="mt-4 flex h-2.5 w-full overflow-hidden rounded-full bg-[var(--surface-subtle)]" aria-hidden="true">
-          {budget.phases.map((p) => (
-            <div
-              key={p.phase}
-              style={{
-                width: `${p.sharePct}%`,
-                backgroundColor: PHASE_COLORS[p.phase],
-              }}
-            />
-          ))}
-        </div>
+          {/* Stacked allocation bar */}
+          <div className="mt-4 flex h-2.5 w-full overflow-hidden rounded-full bg-[var(--surface-subtle)]" aria-hidden="true">
+            {budget.phases.map((p) => (
+              <div
+                key={p.phase}
+                style={{
+                  width: `${p.sharePct}%`,
+                  backgroundColor: p.color,
+                }}
+              />
+            ))}
+          </div>
 
-        <div className="mt-5 space-y-4">
-          {budget.phases.map((p) => {
-            const pct = p.estimated > 0 ? Math.min(100, Math.round((p.actual / p.estimated) * 100)) : 0;
-            return (
-              <div key={p.phase} className="space-y-1.5">
-                <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
-                  <div className="flex items-center gap-2">
-                    <span
-                      className="h-2.5 w-2.5 rounded-full"
-                      style={{ backgroundColor: PHASE_COLORS[p.phase] }}
-                      aria-hidden="true"
+          <div className="mt-5 space-y-4">
+            {budget.phases.map((p) => {
+              const pct = p.estimated > 0 ? Math.min(100, Math.round((p.actual / p.estimated) * 100)) : 0;
+              return (
+                <div key={p.phase} className="space-y-1.5">
+                  <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
+                    <div className="flex items-center gap-2">
+                      <span
+                        className="h-2.5 w-2.5 rounded-full"
+                        style={{ backgroundColor: p.color }}
+                        aria-hidden="true"
+                      />
+                      <span className="font-medium">{p.label}</span>
+                      <span className="tabular text-xs text-[var(--ink-faint)]">{p.sharePct}%</span>
+                    </div>
+                    <div className="tabular text-xs text-[var(--ink-muted)] sm:text-sm">
+                      <span className="font-semibold text-[var(--ink)]">{formatCompactIdr(p.actual)}</span>
+                      <span className="mx-1 text-[var(--ink-faint)]">/</span>
+                      <span>{formatCompactIdr(p.estimated)}</span>
+                    </div>
+                  </div>
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--surface-subtle)]">
+                    <div
+                      className="h-full rounded-full"
+                      style={{
+                        width: `${pct}%`,
+                        backgroundColor: p.color,
+                      }}
                     />
-                    <span className="font-medium">{PHASE_LABELS[p.phase]}</span>
-                    <span className="tabular text-xs text-[var(--ink-faint)]">{p.sharePct}%</span>
-                  </div>
-                  <div className="tabular text-xs text-[var(--ink-muted)] sm:text-sm">
-                    <span className="font-semibold text-[var(--ink)]">{formatCompactIdr(p.actual)}</span>
-                    <span className="mx-1 text-[var(--ink-faint)]">/</span>
-                    <span>{formatCompactIdr(p.estimated)}</span>
                   </div>
                 </div>
-                <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--surface-subtle)]">
-                  <div
-                    className="h-full rounded-full"
-                    style={{
-                      width: `${pct}%`,
-                      backgroundColor: PHASE_COLORS[p.phase],
-                    }}
-                  />
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </section>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* Saving summary card */}
+        <Link
+          href="/tabungan"
+          className="group flex flex-col justify-between rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 transition-colors hover:border-[var(--border-strong)] sm:p-6"
+        >
+          <div>
+            <div className="flex items-center justify-between text-[var(--ink-muted)]">
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.06em] text-[var(--ink-faint)]">
+                <PiggyBank className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
+                Tabungan
+              </span>
+              <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+            </div>
+
+            <p className="tabular mt-4 text-2xl font-semibold tracking-tight text-[var(--ok-ink)]">
+              {formatCompactIdr(savingPlan.totalSaved)}
+            </p>
+            <p className="tabular mt-0.5 text-xs text-[var(--ink-muted)]">
+              dari target {formatCompactIdr(savingTarget)}
+            </p>
+
+            <div className="mt-4 h-2 w-full overflow-hidden rounded-full bg-[var(--surface-subtle)]">
+              <div
+                className="h-full rounded-full bg-[var(--accent)] transition-all"
+                style={{ width: `${savingPlan.progressPct}%` }}
+              />
+            </div>
+            <div className="mt-2 flex items-center justify-between text-xs text-[var(--ink-muted)]">
+              <span className="tabular font-medium text-[var(--ink)]">{savingPlan.progressPct}% tercapai</span>
+              <span className="tabular">{settings.saving_duration_months} bln</span>
+            </div>
+          </div>
+
+          <div className="mt-5 border-t border-[var(--border)] pt-3 text-xs text-[var(--ink-muted)]">
+            Target setoran: <span className="tabular font-semibold text-[var(--ink)]">{formatCompactIdr(savingPlan.monthlyTarget)}/bln</span>
+          </div>
+        </Link>
+      </div>
 
       {/* Operational quick cards */}
       <section className="grid gap-3 sm:grid-cols-3">
@@ -167,7 +236,13 @@ export default async function DashboardPage() {
           </div>
           <p className="mt-3 text-xs font-medium text-[var(--ink-muted)]">Sisa Tagihan Vendor</p>
           <p className="tabular mt-0.5 text-lg font-semibold tracking-tight">{formatCompactIdr(vendorRemaining)}</p>
-          <p className="tabular mt-1 text-xs text-[var(--ink-faint)]">{payments.length} vendor dicatat</p>
+          <p className={`tabular mt-1 text-xs ${overdueVendors > 0 ? "font-medium text-[var(--danger-ink)]" : "text-[var(--ink-faint)]"}`}>
+            {overdueVendors > 0
+              ? `${overdueVendors} tagihan melewati jatuh tempo`
+              : nextVendor
+                ? `Jatuh tempo berikutnya: ${formatDateId(nextVendor.deadline, true)}`
+                : `${payments.length} vendor dicatat`}
+          </p>
         </Link>
 
         <Link
@@ -198,6 +273,57 @@ export default async function DashboardPage() {
           <p className="tabular mt-1 text-xs text-[var(--ink-faint)]">
             {doneCount} dari {checklist.length} tugas
           </p>
+        </Link>
+      </section>
+
+      {/* Secondary quick links */}
+      <section className="grid gap-3 sm:grid-cols-3">
+        <Link
+          href="/rundown"
+          className="group flex items-center justify-between rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-5 py-4 transition-colors hover:border-[var(--border-strong)]"
+        >
+          <div className="flex items-center gap-3">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--surface-subtle)] text-[var(--accent)]">
+              <CalendarClock className="h-4 w-4" aria-hidden="true" />
+            </div>
+            <div>
+              <p className="text-sm font-semibold text-[var(--ink)]">Rundown & PIC</p>
+              <p className="text-xs text-[var(--ink-muted)]">Susunan acara Ngidih, Hari H & tugas</p>
+            </div>
+          </div>
+          <ArrowRight className="h-4 w-4 shrink-0 text-[var(--ink-muted)] transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+        </Link>
+
+        <Link
+          href="/catatan"
+          className="group flex items-center justify-between rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-5 py-4 transition-colors hover:border-[var(--border-strong)]"
+        >
+          <div className="flex items-center gap-3">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--surface-subtle)] text-[var(--accent)]">
+              <StickyNote className="h-4 w-4" aria-hidden="true" />
+            </div>
+            <div>
+              <p className="text-sm font-semibold text-[var(--ink)]">Catatan & Darurat</p>
+              <p className="text-xs text-[var(--ink-muted)]">Emergency list, catatan & perlengkapan</p>
+            </div>
+          </div>
+          <ArrowRight className="h-4 w-4 shrink-0 text-[var(--ink-muted)] transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+        </Link>
+
+        <Link
+          href="/vendor"
+          className="group flex items-center justify-between rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-5 py-4 transition-colors hover:border-[var(--border-strong)]"
+        >
+          <div className="flex items-center gap-3">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--surface-subtle)] text-[var(--accent)]">
+              <Store className="h-4 w-4" aria-hidden="true" />
+            </div>
+            <div>
+              <p className="text-sm font-semibold text-[var(--ink)]">Direktori Vendor Bali</p>
+              <p className="text-xs text-[var(--ink-muted)]">Kontak WhatsApp & Instagram vendor</p>
+            </div>
+          </div>
+          <ArrowRight className="h-4 w-4 shrink-0 text-[var(--ink-muted)] transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
         </Link>
       </section>
     </div>
