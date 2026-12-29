@@ -1,0 +1,218 @@
+@import "tailwindcss";
+
+:root {
+  --bg: #f6f5f2;
+  --surface: #ffffff;
+  --surface-subtle: #efede8;
+  --border: #e4e0d8;
+  --border-strong: #d3cec3;
+  --ink: #171614;
+  --ink-muted: #5e5951;
+  --ink-faint: #847e73;
+  --accent: #243b32;
+  --accent-hover: #1b2d26;
+  --accent-soft: #e9f0ec;
+  --phase-prewed: #9a5b3c;
+  --phase-adat: #9c7624;
+  --phase-resepsi: #243b32;
+  --ok-bg: #e7f2ec;
+  --ok-ink: #1c5439;
+  --warn-bg: #f9f1dd;
+  --warn-ink: #7d5910;
+  --danger-bg: #fae9e8;
+  --danger-ink: #992626;
+  --target-size: 24px;
+}
+
+@media (pointer: coarse) {
+  :root {
+    --target-size: 44px;
+  }
+}
+
+html {
+  background: var(--bg);
+  color: var(--ink);
+  scroll-padding-bottom: calc(5rem + env(safe-area-inset-bottom, 0px));
+}
+
+body {
+  background: var(--bg);
+  color: var(--ink);
+  overflow-wrap: break-word;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3 {
+  text-wrap: balance;
+}
+
+p, li {
+  text-wrap: pretty;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+:where(button, select, textarea, input:not([type="checkbox"], [type="radio"]), a) {
+  outline-offset: 2px;
+}
+
+:where(button, select, textarea, input:not([type="checkbox"], [type="radio"]), a):focus-visible {
+  outline: 2px solid var(--accent);
+}
+
+@media (pointer: coarse) {
+  :where(button, select, input:not([type="checkbox"], [type="radio"]), nav a) {
+    min-block-size: var(--target-size);
+  }
+}
+
+/* Native <dialog> modal polish + scroll containment */
+dialog:modal {
+  overscroll-behavior: contain;
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--ink);
+  width: min(calc(100dvw - 2rem), 32rem);
+  max-height: calc(100dvh - 2rem);
+  overflow: auto;
+  box-shadow: 0 24px 48px -12px rgb(23 22 20 / 0.22);
+}
+
+dialog::backdrop {
+  background: rgb(23 22 20 / 0.42);
+  backdrop-filter: blur(2px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+@media (max-width: 639px) {
+  dialog:modal {
+    margin: auto 0 0 0;
+    width: 100dvw;
+    max-width: 100dvw;
+    border-radius: 18px 18px 0 0;
+    border-bottom: 0;
+    max-height: 92dvh;
+  }
+}
+
+/* Container-aware responsive ledger table */
+.ledger-scroll {
+  overflow-x: auto;
+  max-inline-size: 100%;
+  container-type: inline-size;
+}
+
+.ledger-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.ledger-table thead th {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  background: var(--surface-subtle);
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+  padding: 0.625rem 0.75rem;
+  white-space: nowrap;
+}
+
+.ledger-table tbody td {
+  border-bottom: 1px solid var(--border);
+  padding: 0.6875rem 0.75rem;
+  vertical-align: middle;
+  font-size: 0.875rem;
+}
+
+.ledger-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.ledger-table tbody tr:hover td {
+  background: #faf9f7;
+}
+
+/* Mobile card transformation when container is narrow */
+@container (width < 640px) {
+  .ledger-table.stackable,
+  .ledger-table.stackable thead,
+  .ledger-table.stackable tbody,
+  .ledger-table.stackable tr,
+  .ledger-table.stackable td {
+    display: block;
+    width: 100%;
+  }
+
+  .ledger-table.stackable thead {
+    display: none;
+  }
+
+  .ledger-table.stackable tbody tr {
+    border-bottom: 1px solid var(--border);
+    padding: 0.75rem 0.875rem;
+  }
+
+  .ledger-table.stackable tbody tr:hover td {
+    background: transparent;
+  }
+
+  .ledger-table.stackable tbody td {
+    border-bottom: 0;
+    padding: 0.2rem 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    text-align: right;
+  }
+
+  .ledger-table.stackable tbody td[data-primary="true"] {
+    display: block;
+    text-align: left;
+    padding-bottom: 0.45rem;
+    font-weight: 600;
+  }
+
+  .ledger-table.stackable tbody td[data-label]::before {
+    content: attr(data-label);
+    font-size: 0.75rem;
+    color: var(--ink-muted);
+    font-weight: 500;
+    text-align: left;
+    flex-shrink: 0;
+  }
+
+  .ledger-table.stackable tbody td[data-actions="true"] {
+    justify-content: flex-end;
+    padding-top: 0.45rem;
+    margin-top: 0.35rem;
+    border-top: 1px dashed var(--border);
+  }
+}
+
+.safe-bottom {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom, 0px));
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #fff;
+  }
+}
