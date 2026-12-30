@@ -86,20 +86,36 @@ export function summarizeGuests(guests: Guest[]) {
   let declined = 0;
   let pending = 0;
   let cateringPax = 0;
+  let pendingPax = 0;
+  let declinedPax = 0;
 
   for (const g of guests) {
+    const pax = Number(g.pax) || 0;
     if (g.invited) invited += 1;
     if (g.rsvp_status === "hadir") {
       confirmed += 1;
-      cateringPax += g.pax;
+      cateringPax += pax;
     } else if (g.rsvp_status === "tidak") {
       declined += 1;
+      declinedPax += pax;
     } else {
       pending += 1;
+      pendingPax += pax;
     }
   }
 
-  return { total: guests.length, invited, confirmed, declined, pending, cateringPax };
+  return {
+    total: guests.length,
+    invited,
+    confirmed,
+    declined,
+    pending,
+    cateringPax,
+    pendingPax,
+    declinedPax,
+    predictedPax: cateringPax + pendingPax,
+    totalPax: cateringPax + pendingPax + declinedPax,
+  };
 }
 
 const MONTH_NAMES = [

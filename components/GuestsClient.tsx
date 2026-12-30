@@ -118,13 +118,15 @@ export function GuestsClient({
   }, [guests]);
 
   const groupBreakdown = useMemo(() => {
-    const map = new Map<string, { group: string; count: number; invited: number; hadirPax: number }>();
+    const map = new Map<string, { group: string; count: number; invited: number; hadirPax: number; predictedPax: number }>();
     for (const g of guests) {
       const key = g.group_name || "Lainnya";
-      const cur = map.get(key) ?? { group: key, count: 0, invited: 0, hadirPax: 0 };
+      const cur = map.get(key) ?? { group: key, count: 0, invited: 0, hadirPax: 0, predictedPax: 0 };
+      const pax = Number(g.pax) || 0;
       cur.count += 1;
       if (g.invited) cur.invited += 1;
-      if (g.rsvp_status === "hadir") cur.hadirPax += g.pax;
+      if (g.rsvp_status === "hadir") cur.hadirPax += pax;
+      if (g.rsvp_status !== "tidak") cur.predictedPax += pax;
       map.set(key, cur);
     }
     return Array.from(map.values());
@@ -286,7 +288,7 @@ export function GuestsClient({
         <div>
           <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">Daftar Tamu & RSVP</h1>
           <p className="mt-0.5 text-sm text-[var(--ink-muted)]">
-            Porsi catering dihitung otomatis dari tamu dengan status <strong>Hadir</strong>.
+            Pantau prediksi porsi catering (Hadir + Menunggu) dan porsi aktual dari tamu yang konfirmasi <strong>Hadir</strong>.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -322,23 +324,30 @@ export function GuestsClient({
         <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4">
           <p className="text-xs text-[var(--ink-muted)]">Total Undangan</p>
           <p className="tabular mt-1 text-xl font-semibold">{stats.total}</p>
-        </div>
-        <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4">
-          <p className="text-xs text-[var(--ink-muted)]">Terkirim</p>
-          <p className="tabular mt-1 text-xl font-semibold">
-            {stats.invited}
-            <span className="ml-1.5 text-xs font-normal text-[var(--ink-faint)]">
-              ({stats.total - stats.invited} belum)
-            </span>
+          <p className="tabular mt-0.5 text-[11px] text-[var(--ink-faint)]">
+            {stats.invited} terkirim · {stats.total - stats.invited} belum
           </p>
         </div>
         <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4">
           <p className="text-xs text-[var(--ink-muted)]">Konfirmasi Hadir</p>
           <p className="tabular mt-1 text-xl font-semibold text-[var(--ok-ink)]">{stats.confirmed}</p>
+          <p className="tabular mt-0.5 text-[11px] text-[var(--ink-faint)]">
+            {stats.pending} menunggu · {stats.declined} tidak
+          </p>
+        </div>
+        <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4">
+          <p className="text-xs text-[var(--ink-muted)]">Prediksi Catering</p>
+          <p className="tabular mt-1 text-xl font-semibold text-[var(--ink)]">{stats.predictedPax} pax</p>
+          <p className="tabular mt-0.5 text-[11px] text-[var(--ink-faint)]">
+            Hadir + Menunggu{stats.declinedPax > 0 ? ` (−${stats.declinedPax} batal)` : ""}
+          </p>
         </div>
         <div className="rounded-2xl border border-[var(--accent)]/25 bg-[var(--accent-soft)] p-4">
-          <p className="text-xs font-medium text-[var(--accent)]">Porsi Catering</p>
+          <p className="text-xs font-medium text-[var(--accent)]">Catering Aktual</p>
           <p className="tabular mt-1 text-xl font-semibold text-[var(--accent)]">{stats.cateringPax} pax</p>
+          <p className="tabular mt-0.5 text-[11px] text-[var(--accent)]/80">
+            {stats.confirmed} undangan hadir
+          </p>
         </div>
       </div>
 
@@ -384,7 +393,10 @@ export function GuestsClient({
                       {gb.invited}/{gb.count} terkirim
                     </p>
                   </div>
-                  <span className="tabular shrink-0 font-semibold">{gb.hadirPax} pax</span>
+                  <div className="tabular shrink-0 text-right">
+                    <span className="block font-semibold">{gb.hadirPax} pax</span>
+                    <span className="block text-[10px] text-[var(--ink-faint)]">Prediksi {gb.predictedPax}</span>
+                  </div>
                 </button>
               ))}
             </div>

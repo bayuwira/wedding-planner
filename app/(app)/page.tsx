@@ -256,7 +256,7 @@ export default async function DashboardPage() {
           <p className="mt-3 text-xs font-medium text-[var(--ink-muted)]">Porsi Catering (Hadir)</p>
           <p className="tabular mt-0.5 text-lg font-semibold tracking-tight">{guestStats.cateringPax} pax</p>
           <p className="tabular mt-1 text-xs text-[var(--ink-faint)]">
-            {guestStats.confirmed} dari {guestStats.total} undangan konfirmasi
+            {guestStats.confirmed} hadir · Prediksi {guestStats.predictedPax} pax
           </p>
         </Link>
 

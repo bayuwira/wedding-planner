@@ -52,6 +52,10 @@ test("summarizeGuests sums catering pax only for hadir", () => {
   assert.equal(s.invited, 2);
   assert.equal(s.confirmed, 1);
   assert.equal(s.cateringPax, 3);
+  assert.equal(s.pendingPax, 2);
+  assert.equal(s.declinedPax, 4);
+  assert.equal(s.predictedPax, 5);
+  assert.equal(s.totalPax, 9);
 });
 
 test("buildSavingSchedule computes monthly target and cumulative rollover", () => {
