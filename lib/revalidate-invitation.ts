@@ -19,11 +19,14 @@ export async function triggerInvitationRevalidate(explicitBaseUrl?: string): Pro
 
   const target = `${baseUrl.replace(/\/+$/, "")}/api/revalidate`;
   try {
-    await fetch(target, {
+    const res = await fetch(target, {
       method: "POST",
       headers: { "x-revalidate-secret": secret },
-      signal: AbortSignal.timeout(3000),
+      signal: AbortSignal.timeout(4000),
     });
+    if (!res.ok) {
+      console.warn(`Invitation revalidate returned ${res.status} from ${target}`);
+    }
   } catch (err) {
     console.warn("Invitation revalidate webhook skipped/failed:", err);
   }
