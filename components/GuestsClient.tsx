@@ -66,7 +66,7 @@ type PendingDelete =
 
 type PendingCodeGen =
   | { type: "one"; guest: Guest; regenerate: boolean }
-  | { type: "bulk"; ids: number[] };
+  | { type: "bulk"; ids: number[]; regenerate?: boolean };
 
 export function GuestsClient({
   guests,
@@ -258,7 +258,7 @@ export function GuestsClient({
         if (target.type === "one") {
           await generateGuestInviteCodes([target.guest.id], target.regenerate);
         } else {
-          await generateGuestInviteCodes(target.ids, false);
+          await generateGuestInviteCodes(target.ids, Boolean(target.regenerate));
           setSelectedIds(new Set());
         }
         setPendingCodeGen(null);
@@ -498,11 +498,20 @@ export function GuestsClient({
             <button
               type="button"
               disabled={isPending}
-              onClick={() => setPendingCodeGen({ type: "bulk", ids: selectedVisibleIds })}
+              onClick={() => setPendingCodeGen({ type: "bulk", ids: selectedVisibleIds, regenerate: false })}
               className="inline-flex items-center gap-1 rounded-xl border border-[var(--accent)]/40 bg-[var(--surface)] px-3 py-1.5 text-xs font-medium text-[var(--accent)] hover:bg-[var(--surface-subtle)] disabled:opacity-60"
             >
               <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
               Buat Kode Undangan
+            </button>
+            <button
+              type="button"
+              disabled={isPending}
+              onClick={() => setPendingCodeGen({ type: "bulk", ids: selectedVisibleIds, regenerate: true })}
+              className="inline-flex items-center gap-1 rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] px-3 py-1.5 text-xs font-medium text-[var(--ink)] hover:bg-[var(--surface-subtle)] disabled:opacity-60"
+            >
+              <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+              Buat Ulang Kode
             </button>
             <button
               type="button"
@@ -895,7 +904,7 @@ export function GuestsClient({
       <ConfirmDialog
         open={pendingCodeGen !== null}
         title={
-          pendingCodeGen?.type === "one" && pendingCodeGen.regenerate
+          (pendingCodeGen?.type === "one" || pendingCodeGen?.type === "bulk") && pendingCodeGen.regenerate
             ? "Buat Ulang Kode Undangan"
             : "Buat Kode Undangan Personal"
         }
@@ -905,13 +914,21 @@ export function GuestsClient({
               ? `Buat ulang kode untuk "${pendingCodeGen.guest.name}"? Link undangan lama (${pendingCodeGen.guest.invite_code}) akan langsung tidak berlaku.`
               : `Buat kode & link undangan personal untuk "${pendingCodeGen.guest.name}"?`
             : pendingCodeGen?.type === "bulk"
-              ? `Buat kode undangan personal untuk ${pendingCodeGen.ids.length} tamu terpilih yang belum memiliki kode? (Tamu yang sudah punya kode tidak akan diubah.)`
+              ? pendingCodeGen.regenerate
+                ? `Buat ulang kode 6 karakter untuk ${pendingCodeGen.ids.length} tamu terpilih? Semua link undangan lama untuk tamu tersebut akan langsung tidak berlaku.`
+                : `Buat kode undangan personal untuk ${pendingCodeGen.ids.length} tamu terpilih yang belum memiliki kode? (Tamu yang sudah punya kode tidak akan diubah.)`
               : ""
         }
         confirmLabel={
-          pendingCodeGen?.type === "one" && pendingCodeGen.regenerate ? "Ya, Buat Ulang" : "Ya, Buat Kode"
+          (pendingCodeGen?.type === "one" || pendingCodeGen?.type === "bulk") && pendingCodeGen.regenerate
+            ? "Ya, Buat Ulang"
+            : "Ya, Buat Kode"
         }
-        tone={pendingCodeGen?.type === "one" && pendingCodeGen.regenerate ? "danger" : "accent"}
+        tone={
+          (pendingCodeGen?.type === "one" || pendingCodeGen?.type === "bulk") && pendingCodeGen.regenerate
+            ? "danger"
+            : "accent"
+        }
         pending={isPending}
         onConfirm={handleConfirmCodeGen}
         onClose={() => setPendingCodeGen(null)}

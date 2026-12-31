@@ -130,6 +130,53 @@ export const DEFAULT_WA_INVITE_TEMPLATE = [
   "Om Shanti, Shanti, Shanti, Om.",
 ].join("\n");
 
+export const INVITE_CODE_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
+export const INVITE_CODE_LENGTH = 6;
+
+const BLOCKED_INVITE_WORDS = [
+  "FUCK",
+  "CUNT",
+  "DAMN",
+  "CRAP",
+  "SUCK",
+  "TWAT",
+  "JERK",
+  "WANK",
+  "SLUT",
+  "PORN",
+  "SEXY",
+  "RAPE",
+  "ANAL",
+  "ANUS",
+  "NAZI",
+  "FART",
+  "SHAT",
+  "BUTT",
+  "DEAD",
+  "HATE",
+  "DUMB",
+  "SCAM",
+  "SPAM",
+  "FAKE",
+  "TEST",
+  "MEMEK",
+  "NGENT",
+  "PEPEK",
+  "JEMBUT",
+  "PELER",
+  "SETAN",
+  "ASU",
+];
+
+export function normalizeInviteCode(raw: string | null | undefined): string {
+  return (raw ?? "").trim().toUpperCase();
+}
+
+export function hasBlockedInviteWord(code: string): boolean {
+  const upper = normalizeInviteCode(code);
+  return BLOCKED_INVITE_WORDS.some((word) => upper.includes(word));
+}
+
 export function buildGuestInviteUrl(baseUrl: string | null | undefined, inviteCode: string | null | undefined): string {
   const cleanBase = (baseUrl ?? "").trim().replace(/\/+$/, "");
   const code = (inviteCode ?? "").trim();
@@ -137,24 +184,37 @@ export function buildGuestInviteUrl(baseUrl: string | null | undefined, inviteCo
   return code ? `${cleanBase}/?to=${encodeURIComponent(code)}` : cleanBase;
 }
 
-export function slugifyInviteCode(name: string, randomSuffix?: string): string {
-  const base = name
-    .normalize("NFKD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 28)
-    .replace(/-+$/g, "");
-  const prefix = base || "tamu";
-  const alphabet = "23456789abcdefghjkmnpqrstuvwxyz";
-  let suffix = randomSuffix?.trim().toLowerCase().replace(/[^a-z0-9]/g, "") ?? "";
-  if (!suffix) {
-    for (let i = 0; i < 4; i += 1) {
-      suffix += alphabet[Math.floor(Math.random() * alphabet.length)];
+/**
+ * Generates an uppercase max-6-char human-friendly invite code from the 31-char
+ * Crockford alphabet (omits 0, O, 1, I, L). Accepts an optional override string
+ * for deterministic tests.
+ */
+export function generateInviteCode(override?: string): string {
+  if (override !== undefined) {
+    const cleaned = Array.from(override.trim().toUpperCase())
+      .filter((ch) => INVITE_CODE_ALPHABET.includes(ch))
+      .slice(0, INVITE_CODE_LENGTH)
+      .join("");
+    if (cleaned.length > 0) return cleaned;
+  }
+
+  let code = "";
+  const cryptoApi = globalThis.crypto;
+  for (let i = 0; i < INVITE_CODE_LENGTH; i += 1) {
+    if (cryptoApi?.getRandomValues) {
+      const buf = new Uint32Array(1);
+      const limit = Math.floor(0x1_0000_0000 / INVITE_CODE_ALPHABET.length) * INVITE_CODE_ALPHABET.length;
+      let val = 0;
+      do {
+        cryptoApi.getRandomValues(buf);
+        val = buf[0] ?? 0;
+      } while (val >= limit);
+      code += INVITE_CODE_ALPHABET[val % INVITE_CODE_ALPHABET.length];
+    } else {
+      code += INVITE_CODE_ALPHABET[Math.floor(Math.random() * INVITE_CODE_ALPHABET.length)];
     }
   }
-  return `${prefix}-${suffix}`;
+  return code;
 }
 
 export function formatWaInviteMessage(

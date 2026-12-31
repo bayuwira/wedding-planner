@@ -5,9 +5,12 @@ import {
   formatEventDateId,
   formatEventTimeRange,
   formatWaInviteMessage,
+  generateInviteCode,
+  hasBlockedInviteWord,
+  INVITE_CODE_ALPHABET,
+  normalizeInviteCode,
   parseEventDateId,
   parseEventTimeRange,
-  slugifyInviteCode,
 } from "./format.ts";
 import {
   buildSavingSchedule,
@@ -165,23 +168,31 @@ test("buildSavingSchedule distributes monthly sources and applies one-time THR t
   assert.equal(plan.totalSaved, 35_000_000);
 });
 
-test("slugifyInviteCode, buildGuestInviteUrl, and WA template substitution", () => {
-  assert.equal(slugifyInviteCode("Bapak Budi Santoso!", "7k2a"), "bapak-budi-santoso-7k2a");
-  assert.equal(slugifyInviteCode("!!!", "9xyz"), "tamu-9xyz");
+test("generateInviteCode, buildGuestInviteUrl, and WA template substitution", () => {
+  const sample = generateInviteCode();
+  assert.equal(sample.length, 6);
+  assert.equal(sample, sample.toUpperCase());
+  assert.match(sample, /^[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{6}$/);
+  assert.equal(/[01IOL]/.test(sample), false);
+  assert.equal(INVITE_CODE_ALPHABET.length, 31);
+  assert.equal(generateInviteCode("0o1il-4k9m7p-extra"), "4K9M7P");
+  assert.equal(normalizeInviteCode("  4k9m7p "), "4K9M7P");
+  assert.equal(hasBlockedInviteWord("ABFUCK"), true);
+  assert.equal(hasBlockedInviteWord("4K9M7P"), false);
   assert.equal(
-    buildGuestInviteUrl("https://wedding.example.com/", "budi-7k2a"),
-    "https://wedding.example.com/?to=budi-7k2a"
+    buildGuestInviteUrl("https://wedding.example.com/", "4K9M7P"),
+    "https://wedding.example.com/?to=4K9M7P"
   );
-  assert.equal(buildGuestInviteUrl("", "budi-7k2a"), "/?to=budi-7k2a");
+  assert.equal(buildGuestInviteUrl("", "4K9M7P"), "/?to=4K9M7P");
   const msg = formatWaInviteMessage("Halo {nama}, link: {link} ({kode})", {
     name: "Budi",
     coupleName: "Bayu & Kresna",
     weddingDate: "2027-04-01",
     location: "Bali",
-    link: "https://wedding.example.com/?to=budi-7k2a",
-    code: "budi-7k2a",
+    link: "https://wedding.example.com/?to=4K9M7P",
+    code: "4K9M7P",
   });
-  assert.equal(msg, "Halo Budi, link: https://wedding.example.com/?to=budi-7k2a (budi-7k2a)");
+  assert.equal(msg, "Halo Budi, link: https://wedding.example.com/?to=4K9M7P (4K9M7P)");
 
   assert.equal(formatEventDateId("2027-04-01"), "Kamis, 1 April 2027");
   assert.equal(parseEventDateId("Kamis, 1 April 2027"), "2027-04-01");

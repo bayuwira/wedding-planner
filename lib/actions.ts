@@ -1,11 +1,17 @@
 "use server";
 
+import { randomInt } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { assertSession, clearSessionCookie, setSessionCookie, verifyPin } from "./auth";
 import { getDb, getInvitationConfig } from "./db";
-import { slugifyInviteCode } from "./format";
+import {
+  hasBlockedInviteWord,
+  INVITE_CODE_ALPHABET,
+  INVITE_CODE_LENGTH,
+  normalizeInviteCode,
+} from "./format";
 import { triggerInvitationRevalidate } from "./revalidate-invitation";
 import { deleteOrphanedInvitationAssets } from "./storage";
 
@@ -949,6 +955,14 @@ export async function saveGuest(formData: FormData) {
   revalidateAll("/tamu");
 }
 
+function createServerInviteCode(): string {
+  let code = "";
+  for (let i = 0; i < INVITE_CODE_LENGTH; i += 1) {
+    code += INVITE_CODE_ALPHABET[randomInt(0, INVITE_CODE_ALPHABET.length)];
+  }
+  return code.toUpperCase();
+}
+
 export async function generateGuestInviteCodes(ids: number[], regenerate = false): Promise<{ updated: number }> {
   await assertSession();
   const validIds = z.array(z.number().int().positive()).min(1).max(1000).parse(ids);
@@ -963,7 +977,7 @@ export async function generateGuestInviteCodes(ids: number[], regenerate = false
 
   const usedCodes = new Set(
     (existingRows ?? [])
-      .map((r) => String((r as { invite_code?: string | null }).invite_code ?? "").trim().toLowerCase())
+      .map((r) => normalizeInviteCode((r as { invite_code?: string | null }).invite_code))
       .filter(Boolean)
   );
 
@@ -971,11 +985,18 @@ export async function generateGuestInviteCodes(ids: number[], regenerate = false
   const now = new Date().toISOString();
   for (const row of (targetRows ?? []) as Array<{ id: number; name: string; invite_code: string | null }>) {
     if (!regenerate && row.invite_code) continue;
-    let code = slugifyInviteCode(row.name);
-    while (usedCodes.has(code.toLowerCase())) {
-      code = slugifyInviteCode(row.name);
+    let code = "";
+    for (let attempt = 0; attempt < 50; attempt += 1) {
+      const candidate = createServerInviteCode();
+      if (!hasBlockedInviteWord(candidate) && !usedCodes.has(candidate)) {
+        code = candidate;
+        break;
+      }
     }
-    usedCodes.add(code.toLowerCase());
+    if (!code) {
+      throw new Error("Gagal menghasilkan kode undangan unik. Silakan coba lagi.");
+    }
+    usedCodes.add(code);
     const { error } = await db
       .from("guests")
       .update({ invite_code: code, updated_at: now })
@@ -1679,6 +1700,11 @@ export async function saveInvitationConfig(formData: FormData) {
     enable_wishes: formData.get("enable_wishes") === "true" || formData.get("enable_wishes") === "on",
     show_rsvp_status: formData.get("show_rsvp_status") === "true" || formData.get("show_rsvp_status") === "on",
     randomize_cover: formData.get("randomize_cover") === "true" || formData.get("randomize_cover") === "on",
+    wedding_hashtag: (() => {
+      const raw = shortText.parse(formData.get("wedding_hashtag") ?? "").replace(/\s+/g, "");
+      if (!raw) return "";
+      return raw.startsWith("#") ? raw : `#${raw}`;
+    })(),
     rsvp_deadline: optDate.parse(String(formData.get("rsvp_deadline") ?? "")),
     rsvp_whatsapp: shortText.parse(formData.get("rsvp_whatsapp") ?? ""),
     hero_subtitle_id: shortText.parse(formData.get("hero_subtitle_id") ?? ""),

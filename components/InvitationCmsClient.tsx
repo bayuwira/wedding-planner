@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import {
   ArrowDown,
   ArrowUp,
@@ -69,8 +69,8 @@ function EventTimePicker({
 }) {
   const parsed = parseEventTimeRange(value);
   return (
-    <div className="space-y-1">
-      <div className="flex items-center justify-between gap-2">
+    <div className="space-y-1.5">
+      <div className="flex flex-wrap items-center justify-between gap-1.5">
         <span className="text-xs font-medium text-[var(--ink-muted)]">{label}</span>
         {value ? (
           <span className="tabular rounded-md bg-[var(--surface-subtle)] px-2 py-0.5 text-[11px] font-medium text-[var(--accent)]">
@@ -78,36 +78,42 @@ function EventTimePicker({
           </span>
         ) : null}
       </div>
-      <div className="grid grid-cols-3 gap-2">
-        <input
-          type="time"
-          aria-label={`${label} mulai`}
-          value={parsed.start}
-          onChange={(e) => onChange(formatEventTimeRange(e.target.value, parsed.end, parsed.tz))}
-          className="field-input tabular"
-        />
-        <input
-          type="time"
-          aria-label={`${label} selesai (kosong = Selesai)`}
-          title="Kosongkan jika sampai selesai"
-          value={parsed.end}
-          onChange={(e) => onChange(formatEventTimeRange(parsed.start, e.target.value, parsed.tz))}
-          className="field-input tabular"
-        />
-        <select
-          aria-label="Zona waktu"
-          value={parsed.tz}
-          onChange={(e) => onChange(formatEventTimeRange(parsed.start, parsed.end, e.target.value))}
-          className="field-input"
-        >
-          <option value="WITA">WITA</option>
-          <option value="WIB">WIB</option>
-          <option value="WIT">WIT</option>
-        </select>
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+        <label className="block text-[10px] font-medium text-[var(--ink-faint)]">
+          Mulai
+          <input
+            type="time"
+            aria-label={`${label} mulai`}
+            value={parsed.start}
+            onChange={(e) => onChange(formatEventTimeRange(e.target.value, parsed.end, parsed.tz))}
+            className="field-input tabular mt-0.5"
+          />
+        </label>
+        <label className="block text-[10px] font-medium text-[var(--ink-faint)]">
+          Selesai (kosong = Selesai)
+          <input
+            type="time"
+            aria-label={`${label} selesai (kosong = Selesai)`}
+            title="Kosongkan jika sampai selesai"
+            value={parsed.end}
+            onChange={(e) => onChange(formatEventTimeRange(parsed.start, e.target.value, parsed.tz))}
+            className="field-input tabular mt-0.5"
+          />
+        </label>
+        <label className="col-span-2 block text-[10px] font-medium text-[var(--ink-faint)] sm:col-span-1">
+          Zona Waktu
+          <select
+            aria-label="Zona waktu"
+            value={parsed.tz}
+            onChange={(e) => onChange(formatEventTimeRange(parsed.start, parsed.end, e.target.value))}
+            className="field-input mt-0.5"
+          >
+            <option value="WITA">WITA</option>
+            <option value="WIB">WIB</option>
+            <option value="WIT">WIT</option>
+          </select>
+        </label>
       </div>
-      <p className="text-[10px] text-[var(--ink-faint)]">
-        Pilih jam mulai, jam selesai (kosongkan = Selesai), &amp; zona waktu.
-      </p>
     </div>
   );
 }
@@ -130,6 +136,19 @@ export function InvitationCmsClient({
   const [pendingDeleteWish, setPendingDeleteWish] = useState<WishRecord | null>(null);
   const [isPending, startTransition] = useTransition();
   const galleryInputRef = useRef<HTMLInputElement>(null);
+  const topHeaderRef = useRef<HTMLDivElement>(null);
+  const [showStickyBar, setShowStickyBar] = useState(false);
+
+  useEffect(() => {
+    const el = topHeaderRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(
+      ([entry]) => setShowStickyBar(!entry.isIntersecting),
+      { threshold: 0 }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
 
   const setField = <K extends keyof InvitationConfig>(key: K, value: InvitationConfig[K]) => {
     setSaved(false);
@@ -156,6 +175,7 @@ export function InvitationCmsClient({
     fd.set("enable_wishes", String(cfg.enable_wishes));
     fd.set("show_rsvp_status", String(cfg.show_rsvp_status));
     fd.set("randomize_cover", String(cfg.randomize_cover));
+    fd.set("wedding_hashtag", cfg.wedding_hashtag);
     fd.set("rsvp_deadline", cfg.rsvp_deadline ?? "");
     fd.set("rsvp_whatsapp", cfg.rsvp_whatsapp);
     fd.set("hero_subtitle_id", cfg.hero_subtitle_id);
@@ -297,8 +317,8 @@ export function InvitationCmsClient({
   };
 
   return (
-    <form onSubmit={handleSave} className="space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-3">
+    <form onSubmit={handleSave} className="space-y-5 pb-16 lg:pb-4">
+      <div ref={topHeaderRef} className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
         <div>
           <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">Undangan Digital</h1>
           <p className="mt-0.5 text-sm text-[var(--ink-muted)]">
@@ -306,25 +326,27 @@ export function InvitationCmsClient({
             <strong>{settings.couple_name}</strong>.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
           {previewUrl ? (
             <a
               href={previewUrl}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] px-3.5 py-2 text-xs font-medium text-[var(--ink)] hover:bg-[var(--surface-subtle)] sm:text-sm"
+              className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] px-3.5 py-2.5 text-xs font-medium text-[var(--ink)] hover:bg-[var(--surface-subtle)] sm:py-2 sm:text-sm"
             >
-              <ExternalLink className="h-4 w-4 text-[var(--ink-muted)]" aria-hidden="true" />
-              Preview Undangan
+              <ExternalLink className="h-4 w-4 shrink-0 text-[var(--ink-muted)]" aria-hidden="true" />
+              <span className="truncate">Preview</span>
             </a>
           ) : null}
           <button
             type="submit"
             disabled={isPending}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent)] px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-[var(--accent-hover)] disabled:opacity-60 sm:text-sm"
+            className={`inline-flex items-center justify-center gap-1.5 rounded-xl bg-[var(--accent)] px-4 py-2.5 text-xs font-medium text-white transition-colors hover:bg-[var(--accent-hover)] disabled:opacity-60 sm:py-2 sm:text-sm ${
+              previewUrl ? "" : "col-span-2"
+            }`}
           >
-            <Save className="h-4 w-4" aria-hidden="true" />
-            {isPending ? "Menyimpan…" : "Simpan & Publikasikan"}
+            <Save className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span className="truncate">{isPending ? "Menyimpan…" : "Simpan & Publikasikan"}</span>
           </button>
         </div>
       </div>
@@ -345,8 +367,8 @@ export function InvitationCmsClient({
         </p>
       ) : null}
 
-      {/* Sub-tabs */}
-      <div className="no-scrollbar flex gap-1.5 overflow-x-auto pb-1">
+      {/* Sub-tabs: wrapped pills so every tab stays visible on mobile without hidden horizontal scrolling */}
+      <div className="flex flex-wrap gap-1.5 sm:gap-2">
         {TABS.map(({ id, label, icon: Icon }) => {
           const active = tab === id;
           return (
@@ -354,13 +376,13 @@ export function InvitationCmsClient({
               key={id}
               type="button"
               onClick={() => setTab(id)}
-              className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-medium transition-colors sm:text-sm ${
+              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-colors sm:px-3.5 sm:py-2 sm:text-sm ${
                 active
                   ? "bg-[var(--accent)] text-white"
                   : "border border-[var(--border)] bg-[var(--surface)] text-[var(--ink-muted)] hover:text-[var(--ink)]"
               }`}
             >
-              <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+              <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span>{label}</span>
               {id === "wishes" && wishes.length > 0 ? (
                 <span className="tabular rounded-full bg-black/15 px-1.5 py-0.5 text-[10px]">
@@ -374,10 +396,10 @@ export function InvitationCmsClient({
 
       {tab === "content" ? (
         <div className="space-y-5">
-          {/* Site URL & Publish toggles */}
-          <section className="space-y-4 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
+          {/* Site URL, Hashtag & Publish toggles */}
+          <section className="space-y-4 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-sm font-semibold">Publikasi, Preview & RSVP</h2>
+              <h2 className="text-sm font-semibold">Publikasi, Preview &amp; RSVP</h2>
               <span
                 className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
                   cfg.is_published
@@ -396,10 +418,22 @@ export function InvitationCmsClient({
                   type="url"
                   value={cfg.invitation_base_url}
                   onChange={(e) => setField("invitation_base_url", e.target.value)}
-                  placeholder="https://wedding-invitation.vercel.app"
+                  placeholder="https://bayu-kresna-wedding.my.id"
                   className="field-input mt-1"
                 />
               </label>
+              <label className="block text-xs font-medium text-[var(--ink-muted)]">
+                Wedding Hashtag (opsional)
+                <input
+                  value={cfg.wedding_hashtag}
+                  onChange={(e) => setField("wedding_hashtag", e.target.value)}
+                  placeholder="cth: #BayuKresna2027"
+                  className="field-input mt-1"
+                />
+              </label>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-3">
               <label className="block text-xs font-medium text-[var(--ink-muted)]">
                 Coba Nama Tamu di Preview
                 <input
@@ -409,9 +443,6 @@ export function InvitationCmsClient({
                   className="field-input mt-1"
                 />
               </label>
-            </div>
-
-            <div className="grid gap-3 sm:grid-cols-2">
               <label className="block text-xs font-medium text-[var(--ink-muted)]">
                 Batas Akhir Edit RSVP (opsional)
                 <input
@@ -422,7 +453,7 @@ export function InvitationCmsClient({
                 />
               </label>
               <label className="block text-xs font-medium text-[var(--ink-muted)]">
-                Nomor WhatsApp Cadangan RSVP (opsional)
+                No. WhatsApp Cadangan RSVP (opsional)
                 <input
                   value={cfg.rsvp_whatsapp}
                   onChange={(e) => setField("rsvp_whatsapp", e.target.value)}
@@ -432,42 +463,42 @@ export function InvitationCmsClient({
               </label>
             </div>
 
-            <div className="flex flex-wrap gap-5 pt-1 text-sm">
-              <label className="inline-flex items-center gap-2 font-medium">
+            <div className="grid gap-2 sm:grid-cols-2">
+              <label className="flex items-start gap-2.5 rounded-xl border border-[var(--border)] bg-[var(--bg)]/45 p-3 text-xs font-medium sm:text-sm">
                 <input
                   type="checkbox"
                   checked={cfg.is_published}
                   onChange={(e) => setField("is_published", e.target.checked)}
-                  className="h-4 w-4 accent-[var(--accent)]"
+                  className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--accent)]"
                 />
-                Publikasikan Undangan
+                <span>Publikasikan Undangan</span>
               </label>
-              <label className="inline-flex items-center gap-2 font-medium">
+              <label className="flex items-start gap-2.5 rounded-xl border border-[var(--border)] bg-[var(--bg)]/45 p-3 text-xs font-medium sm:text-sm">
                 <input
                   type="checkbox"
                   checked={cfg.enable_rsvp}
                   onChange={(e) => setField("enable_rsvp", e.target.checked)}
-                  className="h-4 w-4 accent-[var(--accent)]"
+                  className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--accent)]"
                 />
-                Aktifkan Form RSVP
+                <span>Aktifkan Form RSVP</span>
               </label>
-              <label className="inline-flex items-center gap-2 font-medium">
+              <label className="flex items-start gap-2.5 rounded-xl border border-[var(--border)] bg-[var(--bg)]/45 p-3 text-xs font-medium sm:text-sm">
                 <input
                   type="checkbox"
                   checked={cfg.enable_wishes}
                   onChange={(e) => setField("enable_wishes", e.target.checked)}
-                  className="h-4 w-4 accent-[var(--accent)]"
+                  className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--accent)]"
                 />
-                Aktifkan Buku Tamu Hari H (sebelum Hari H ucapan dikirim lewat form RSVP)
+                <span>Aktifkan Buku Tamu Hari H (sebelum Hari H lewat RSVP)</span>
               </label>
-              <label className="inline-flex items-center gap-2 font-medium">
+              <label className="flex items-start gap-2.5 rounded-xl border border-[var(--border)] bg-[var(--bg)]/45 p-3 text-xs font-medium sm:text-sm">
                 <input
                   type="checkbox"
                   checked={cfg.show_rsvp_status}
                   onChange={(e) => setField("show_rsvp_status", e.target.checked)}
-                  className="h-4 w-4 accent-[var(--accent)]"
+                  className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--accent)]"
                 />
-                Tampilkan status Hadir/Tidak di papan ucapan
+                <span>Tampilkan status Hadir/Tidak di papan ucapan</span>
               </label>
             </div>
           </section>
@@ -1035,11 +1066,11 @@ export function InvitationCmsClient({
             ) : (
               <div className="grid gap-3 sm:grid-cols-2">
                 {cfg.gallery_images.map((item, idx) => (
-                  <div key={`${item.url}-${idx}`} className="flex gap-3 rounded-xl border border-[var(--border)] p-3">
+                  <div key={`${item.url}-${idx}`} className="flex gap-2.5 rounded-xl border border-[var(--border)] p-3">
                     <img
                       src={item.url}
                       alt={item.caption_id || `Galeri ${idx + 1}`}
-                      className="h-24 w-24 shrink-0 rounded-lg border border-[var(--border)] object-cover"
+                      className="h-20 w-20 shrink-0 rounded-lg border border-[var(--border)] object-cover sm:h-24 sm:w-24"
                     />
                     <div className="min-w-0 flex-1 space-y-2">
                       <input
@@ -1418,6 +1449,30 @@ export function InvitationCmsClient({
             </div>
           )}
         </section>
+      ) : null}
+
+      {showStickyBar ? (
+        <div className="no-print fixed inset-x-3 bottom-[calc(4.25rem+env(safe-area-inset-bottom))] z-30 flex items-center gap-2 rounded-2xl border border-[var(--border-strong)] bg-[var(--surface)]/95 p-2 shadow-lg backdrop-blur-md lg:hidden">
+          {previewUrl ? (
+            <a
+              href={previewUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] px-3 py-2 text-xs font-medium text-[var(--ink)]"
+            >
+              <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Preview</span>
+            </a>
+          ) : null}
+          <button
+            type="submit"
+            disabled={isPending}
+            className="inline-flex flex-[1.5] items-center justify-center gap-1.5 rounded-xl bg-[var(--accent)] px-4 py-2 text-xs font-semibold text-white hover:bg-[var(--accent-hover)] disabled:opacity-60"
+          >
+            <Save className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>{isPending ? "Menyimpan…" : "Simpan & Publikasikan"}</span>
+          </button>
+        </div>
       ) : null}
 
       <ConfirmDialog

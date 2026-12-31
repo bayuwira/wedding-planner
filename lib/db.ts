@@ -236,6 +236,7 @@ export const DEFAULT_INVITATION_CONFIG: InvitationConfig = {
   enable_wishes: true,
   show_rsvp_status: false,
   randomize_cover: false,
+  wedding_hashtag: "",
   rsvp_deadline: null,
   rsvp_whatsapp: "",
   hero_subtitle_id: "Pawiwahan & Resepsi Pernikahan",

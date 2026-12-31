@@ -114,11 +114,11 @@ export function ImageUploadField({
         : "h-24 w-36";
 
   return (
-    <div className="space-y-2 rounded-xl border border-[var(--border)] bg-[var(--bg)]/50 p-3">
-      <div className="flex items-start justify-between gap-2">
-        <div>
+    <div className="space-y-2.5 rounded-xl border border-[var(--border)] bg-[var(--bg)]/50 p-3">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0">
           <p className="text-xs font-semibold text-[var(--ink)]">{label}</p>
-          {hint ? <p className="text-[11px] text-[var(--ink-faint)]">{hint}</p> : null}
+          {hint ? <p className="text-[11px] leading-relaxed text-[var(--ink-faint)]">{hint}</p> : null}
         </div>
         <input
           ref={inputRef}
@@ -127,7 +127,7 @@ export function ImageUploadField({
           onChange={handleFile}
           className="hidden"
         />
-        <div className="flex items-center gap-1.5">
+        <div className="flex shrink-0 items-center gap-1.5">
           <button
             type="button"
             disabled={busy}
@@ -208,11 +208,11 @@ export function AudioUploadField({
   };
 
   return (
-    <div className="space-y-2 rounded-xl border border-[var(--border)] bg-[var(--bg)]/50 p-3">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div>
+    <div className="space-y-2.5 rounded-xl border border-[var(--border)] bg-[var(--bg)]/50 p-3">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0">
           <p className="text-xs font-semibold text-[var(--ink)]">Musik Undangan (MP3 / M4A / OGG, maks 5 MB)</p>
-          <p className="text-[11px] text-[var(--ink-faint)]">
+          <p className="text-[11px] leading-relaxed text-[var(--ink-faint)]">
             Otomatis diputar saat tamu menekan &ldquo;Buka Undangan&rdquo;; dapat dimatikan/nyalakan lewat tombol suara.
           </p>
         </div>
@@ -223,7 +223,7 @@ export function AudioUploadField({
           onChange={handleFile}
           className="hidden"
         />
-        <div className="flex items-center gap-1.5">
+        <div className="flex shrink-0 items-center gap-1.5">
           <button
             type="button"
             disabled={busy}
