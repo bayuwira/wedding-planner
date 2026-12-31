@@ -1,9 +1,9 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { ImagePlus, Music, Trash2, Upload } from "lucide-react";
+import { Film, ImagePlus, Music, Trash2, Upload } from "lucide-react";
 
-export type AssetFolder = "cover" | "couple" | "gallery" | "gift" | "audio";
+export type AssetFolder = "cover" | "couple" | "gallery" | "gift" | "audio" | "video";
 
 function loadImageElement(file: File): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
@@ -67,6 +67,55 @@ export async function uploadInvitationAsset(
   return data.url;
 }
 
+export async function uploadInvitationVideo(
+  file: File,
+  previousUrl?: string
+): Promise<string> {
+  const mimeType = file.type || "video/mp4";
+  const signRes = await fetch("/api/invitation-assets", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      action: "sign-video-upload",
+      mimeType,
+      size: file.size,
+    }),
+  });
+  const signData = (await signRes.json().catch(() => null)) as {
+    signedUrl?: string;
+    publicUrl?: string;
+    error?: string;
+  } | null;
+
+  if (!signRes.ok || !signData?.signedUrl || !signData?.publicUrl) {
+    throw new Error(signData?.error || "Gagal menyiapkan upload video.");
+  }
+
+  try {
+    const putRes = await fetch(signData.signedUrl, {
+      method: "PUT",
+      headers: { "Content-Type": mimeType },
+      body: file,
+    });
+    if (!putRes.ok) {
+      throw new Error(`Upload storage gagal (${putRes.status}).`);
+    }
+    if (previousUrl) {
+      void fetch("/api/invitation-assets", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url: previousUrl }),
+      }).catch(() => {});
+    }
+    return signData.publicUrl;
+  } catch (err) {
+    if (file.size <= 4 * 1024 * 1024) {
+      return uploadInvitationAsset(file, "video", previousUrl);
+    }
+    throw err instanceof Error ? err : new Error("Gagal mengunggah video ke storage.");
+  }
+}
+
 export function ImageUploadField({
   label,
   hint,
@@ -78,7 +127,7 @@ export function ImageUploadField({
   label: string;
   hint?: string;
   value: string;
-  folder: Exclude<AssetFolder, "audio">;
+  folder: Exclude<AssetFolder, "audio" | "video">;
   onChange: (nextUrl: string) => void;
   aspect?: "portrait" | "landscape" | "square";
 }) {
@@ -263,6 +312,113 @@ export function AudioUploadField({
       </label>
 
       {error ? <p className="text-[11px] text-[var(--danger-ink)]">{error}</p> : null}
+    </div>
+  );
+}
+
+function isDirectVideoFileUrl(raw: string): boolean {
+  return /\.(mp4|webm|mov)(\?.*)?$/i.test(raw.trim());
+}
+
+export function VideoUploadField({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (nextUrl: string) => void;
+}) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const handleFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setError(null);
+    if (file.size > 50 * 1024 * 1024) {
+      setError("Ukuran file video maksimal 50 MB.");
+      return;
+    }
+    setBusy(true);
+    try {
+      const url = await uploadInvitationVideo(file, value || undefined);
+      onChange(url);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Gagal mengunggah video.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="space-y-2.5 rounded-xl border border-[var(--border)] bg-[var(--bg)]/50 p-3">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0">
+          <p className="text-xs font-semibold text-[var(--ink)]">
+            Video Prewedding (MP4 / WebM / MOV, maks 50 MB)
+          </p>
+          <p className="text-[11px] leading-relaxed text-[var(--ink-faint)]">
+            Unggah langsung file video (disarankan MP4 720p &lt; 20 MB agar cepat dimuat tamu) atau tempel link YouTube/Vimeo di bawah.
+          </p>
+        </div>
+        <input
+          ref={inputRef}
+          type="file"
+          accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov"
+          onChange={handleFile}
+          className="hidden"
+        />
+        <div className="flex shrink-0 items-center gap-1.5">
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => inputRef.current?.click()}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--ink)] hover:bg-[var(--surface-subtle)] disabled:opacity-60"
+          >
+            <Film className="h-3.5 w-3.5" aria-hidden="true" />
+            {busy ? "Mengunggah…" : value ? "Ganti Video" : "Upload Video"}
+          </button>
+          {value ? (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => onChange("")}
+              aria-label="Hapus video prewedding"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface)] text-[var(--ink-muted)] hover:bg-[var(--danger-bg)] hover:text-[var(--danger-ink)]"
+            >
+              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          ) : null}
+        </div>
+      </div>
+
+      {value && isDirectVideoFileUrl(value) ? (
+        <video
+          controls
+          playsInline
+          preload="metadata"
+          src={value}
+          className="max-h-56 w-full rounded-lg bg-black object-contain"
+        />
+      ) : null}
+
+      <label className="block text-[11px] font-medium text-[var(--ink-muted)]">
+        Atau tempel link YouTube / Vimeo / URL MP4 langsung (opsional)
+        <input
+          type="url"
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          placeholder="cth: https://youtu.be/xxxx atau unggah video di atas"
+          className="field-input mt-1"
+        />
+      </label>
+
+      {error ? (
+        <p role="alert" className="text-[11px] text-[var(--danger-ink)]">
+          {error}
+        </p>
+      ) : null}
     </div>
   );
 }

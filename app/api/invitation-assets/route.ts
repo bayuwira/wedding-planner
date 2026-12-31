@@ -3,7 +3,7 @@ import { hasValidSession } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { deleteOrphanedInvitationAssets, INVITATION_ASSETS_BUCKET } from "@/lib/storage";
 
-const ALLOWED_FOLDERS = new Set(["cover", "couple", "gallery", "gift", "audio"]);
+const ALLOWED_FOLDERS = new Set(["cover", "couple", "gallery", "gift", "audio", "video"]);
 const IMAGE_MIME_TYPES = new Map<string, string>([
   ["image/webp", "webp"],
   ["image/jpeg", "jpg"],
@@ -16,13 +16,73 @@ const AUDIO_MIME_TYPES = new Map<string, string>([
   ["audio/mp4", "m4a"],
   ["audio/x-m4a", "m4a"],
 ]);
+const VIDEO_MIME_TYPES = new Map<string, string>([
+  ["video/mp4", "mp4"],
+  ["video/webm", "webm"],
+  ["video/quicktime", "mov"],
+]);
 
 const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
 const MAX_AUDIO_BYTES = 5 * 1024 * 1024;
+const MAX_VIDEO_BYTES = 50 * 1024 * 1024;
 
 export async function POST(req: Request) {
   if (!(await hasValidSession())) {
     return NextResponse.json({ error: "Sesi berakhir, silakan masukkan PIN lagi." }, { status: 401 });
+  }
+
+  const contentType = (req.headers.get("content-type") ?? "").toLowerCase();
+
+  // Signed direct-to-Supabase upload flow for videos (bypasses Vercel's 4.5 MB body limit)
+  if (contentType.includes("application/json")) {
+    const body = (await req.json().catch(() => null)) as {
+      action?: string;
+      mimeType?: string;
+      size?: number;
+    } | null;
+
+    if (body?.action !== "sign-video-upload") {
+      return NextResponse.json({ error: "Permintaan tidak valid." }, { status: 400 });
+    }
+
+    const mime = String(body.mimeType ?? "").toLowerCase().trim();
+    const ext = VIDEO_MIME_TYPES.get(mime);
+    if (!ext) {
+      return NextResponse.json(
+        { error: "Format video harus MP4, WebM, atau MOV." },
+        { status: 400 }
+      );
+    }
+
+    const size = Number(body.size ?? 0);
+    if (!Number.isFinite(size) || size <= 0 || size > MAX_VIDEO_BYTES) {
+      return NextResponse.json(
+        { error: "Ukuran video maksimal 50 MB." },
+        { status: 400 }
+      );
+    }
+
+    const rand = Math.random().toString(36).slice(2, 8);
+    const path = `video/${Date.now()}-${rand}.${ext}`;
+    const db = getDb();
+
+    const { data: signedData, error: signError } = await db.storage
+      .from(INVITATION_ASSETS_BUCKET)
+      .createSignedUploadUrl(path);
+
+    if (signError || !signedData?.signedUrl) {
+      return NextResponse.json(
+        { error: signError?.message || "Gagal menyiapkan upload video." },
+        { status: 500 }
+      );
+    }
+
+    const { data: pubData } = db.storage.from(INVITATION_ASSETS_BUCKET).getPublicUrl(path);
+    return NextResponse.json({
+      signedUrl: signedData.signedUrl,
+      publicUrl: pubData.publicUrl,
+      path,
+    });
   }
 
   const formData = await req.formData();
@@ -36,20 +96,37 @@ export async function POST(req: Request) {
 
   const folder = ALLOWED_FOLDERS.has(folderRaw) ? folderRaw : "gallery";
   const isAudio = folder === "audio";
+  const isVideo = folder === "video";
   const mime = file.type.toLowerCase();
-  const ext = isAudio ? AUDIO_MIME_TYPES.get(mime) : IMAGE_MIME_TYPES.get(mime);
+  const ext = isAudio
+    ? AUDIO_MIME_TYPES.get(mime)
+    : isVideo
+      ? VIDEO_MIME_TYPES.get(mime)
+      : IMAGE_MIME_TYPES.get(mime);
 
   if (!ext) {
     return NextResponse.json(
-      { error: isAudio ? "Format musik harus MP3, M4A, atau OGG." : "Format gambar harus WebP, JPG, atau PNG." },
+      {
+        error: isAudio
+          ? "Format musik harus MP3, M4A, atau OGG."
+          : isVideo
+            ? "Format video harus MP4, WebM, atau MOV."
+            : "Format gambar harus WebP, JPG, atau PNG.",
+      },
       { status: 400 }
     );
   }
 
-  const maxBytes = isAudio ? MAX_AUDIO_BYTES : MAX_IMAGE_BYTES;
+  const maxBytes = isAudio ? MAX_AUDIO_BYTES : isVideo ? MAX_VIDEO_BYTES : MAX_IMAGE_BYTES;
   if (file.size > maxBytes) {
     return NextResponse.json(
-      { error: isAudio ? "Ukuran musik maksimal 5 MB." : "Ukuran gambar maksimal 2 MB setelah kompresi." },
+      {
+        error: isAudio
+          ? "Ukuran musik maksimal 5 MB."
+          : isVideo
+            ? "Ukuran video maksimal 50 MB."
+            : "Ukuran gambar maksimal 2 MB setelah kompresi.",
+      },
       { status: 400 }
     );
   }

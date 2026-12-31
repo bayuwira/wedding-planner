@@ -1703,6 +1703,7 @@ function collectAssetUrls(cfg: {
   couple_image_url: string;
   partner_a_image_url: string;
   partner_b_image_url: string;
+  video_url: string;
   bgm_url: string;
   gallery_images: Array<{ url: string }>;
   gift_accounts: Array<{ qris_image_url: string }>;
@@ -1712,6 +1713,7 @@ function collectAssetUrls(cfg: {
     cfg.couple_image_url,
     cfg.partner_a_image_url,
     cfg.partner_b_image_url,
+    cfg.video_url,
     cfg.bgm_url,
     ...cfg.gallery_images.map((g) => g.url),
     ...cfg.gift_accounts.map((a) => a.qris_image_url),

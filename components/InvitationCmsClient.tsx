@@ -47,6 +47,7 @@ import {
   compressImageToWebP,
   ImageUploadField,
   uploadInvitationAsset,
+  VideoUploadField,
 } from "./ImageUploadField";
 
 type CmsTab = "content" | "events" | "media" | "gift" | "wishes";
@@ -1150,16 +1151,7 @@ export function InvitationCmsClient({
 
           <section className="space-y-4 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
             <h2 className="text-sm font-semibold">Video Prewedding &amp; Musik Undangan</h2>
-            <label className="block text-xs font-medium text-[var(--ink-muted)]">
-              Link Video Prewedding (YouTube / Vimeo / URL MP4 langsung, opsional)
-              <input
-                type="url"
-                value={cfg.video_url}
-                onChange={(e) => setField("video_url", e.target.value)}
-                placeholder="cth: https://youtu.be/xxxx atau https://youtube.com/watch?v=xxxx"
-                className="field-input mt-1"
-              />
-            </label>
+            <VideoUploadField value={cfg.video_url} onChange={(url) => setField("video_url", url)} />
             <AudioUploadField value={cfg.bgm_url} onChange={(url) => setField("bgm_url", url)} />
           </section>
         </div>
