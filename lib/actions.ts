@@ -1678,6 +1678,7 @@ export async function saveInvitationConfig(formData: FormData) {
     enable_rsvp: formData.get("enable_rsvp") === "true" || formData.get("enable_rsvp") === "on",
     enable_wishes: formData.get("enable_wishes") === "true" || formData.get("enable_wishes") === "on",
     show_rsvp_status: formData.get("show_rsvp_status") === "true" || formData.get("show_rsvp_status") === "on",
+    randomize_cover: formData.get("randomize_cover") === "true" || formData.get("randomize_cover") === "on",
     rsvp_deadline: optDate.parse(String(formData.get("rsvp_deadline") ?? "")),
     rsvp_whatsapp: shortText.parse(formData.get("rsvp_whatsapp") ?? ""),
     hero_subtitle_id: shortText.parse(formData.get("hero_subtitle_id") ?? ""),

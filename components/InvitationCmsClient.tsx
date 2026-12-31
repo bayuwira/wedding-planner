@@ -155,6 +155,7 @@ export function InvitationCmsClient({
     fd.set("enable_rsvp", String(cfg.enable_rsvp));
     fd.set("enable_wishes", String(cfg.enable_wishes));
     fd.set("show_rsvp_status", String(cfg.show_rsvp_status));
+    fd.set("randomize_cover", String(cfg.randomize_cover));
     fd.set("rsvp_deadline", cfg.rsvp_deadline ?? "");
     fd.set("rsvp_whatsapp", cfg.rsvp_whatsapp);
     fd.set("hero_subtitle_id", cfg.hero_subtitle_id);
@@ -961,6 +962,17 @@ export function InvitationCmsClient({
               aspect="portrait"
               onChange={(url) => setField("cover_image_url", url)}
             />
+            <label className="flex items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--bg)]/50 px-3.5 py-2.5 text-xs font-medium text-[var(--ink)]">
+              <input
+                type="checkbox"
+                checked={cfg.randomize_cover}
+                onChange={(e) => setField("randomize_cover", e.target.checked)}
+                className="h-4 w-4 accent-[var(--accent)]"
+              />
+              <span>
+                Acak foto Cover &amp; Hero setiap dibuka (mengambil acak dari foto Cover + Galeri)
+              </span>
+            </label>
             <ImageUploadField
               label="Foto Bersama Mempelai (Perkenalan, opsional)"
               hint="Tampil di atas profil Mempelai A & B. Bagus jika hanya punya foto berdua dan tidak memakai foto satuan."

@@ -134,6 +134,7 @@ export interface InvitationConfig {
   enable_rsvp: boolean;
   enable_wishes: boolean;
   show_rsvp_status: boolean;
+  randomize_cover: boolean;
   rsvp_deadline: string | null;
   rsvp_whatsapp: string;
   hero_subtitle_id: string;
