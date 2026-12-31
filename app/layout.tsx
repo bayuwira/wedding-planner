@@ -12,6 +12,7 @@ const jakarta = Plus_Jakarta_Sans({
 export const metadata: Metadata = {
   title: "Wedding Planner Bali",
   description: "Pengelola anggaran, vendor, tamu, dan jadwal pernikahan adat Bali.",
+  robots: { index: false, follow: false },
 };
 
 export const viewport: Viewport = {

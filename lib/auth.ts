@@ -4,10 +4,18 @@ import { redirect } from "next/navigation";
 export const SESSION_COOKIE = "wp_session";
 const SESSION_MAX_AGE = 60 * 60 * 24 * 30; // 30 days
 
+let warnedMissingSessionSecret = false;
+
 function getSecret(): string {
-  const secret = process.env.SESSION_SECRET || process.env.APP_PIN;
-  if (!secret) throw new Error("Missing APP_PIN or SESSION_SECRET environment variable");
-  return `wp-v1:${secret}`;
+  const sessionSecret = (process.env.SESSION_SECRET || "").trim();
+  if (sessionSecret) return `wp-v1:${sessionSecret}`;
+  const pin = (process.env.APP_PIN || "").trim();
+  if (!pin) throw new Error("Missing APP_PIN or SESSION_SECRET environment variable");
+  if (process.env.NODE_ENV === "production" && !warnedMissingSessionSecret) {
+    warnedMissingSessionSecret = true;
+    console.warn("[wedding-planner] SESSION_SECRET is unset; falling back to APP_PIN for session HMAC.");
+  }
+  return `wp-v1:${pin}`;
 }
 
 function toHex(buf: ArrayBuffer): string {
@@ -16,16 +24,57 @@ function toHex(buf: ArrayBuffer): string {
     .join("");
 }
 
-async function hmacHex(payload: string): Promise<string> {
+async function hmacHexWithKey(secret: string, payload: string): Promise<string> {
   const key = await crypto.subtle.importKey(
     "raw",
-    new TextEncoder().encode(getSecret()),
+    new TextEncoder().encode(secret),
     { name: "HMAC", hash: "SHA-256" },
     false,
     ["sign"]
   );
   const sig = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(payload));
   return toHex(sig);
+}
+
+async function hmacHex(payload: string): Promise<string> {
+  return hmacHexWithKey(getSecret(), payload);
+}
+
+/** Extracts the best non-spoofable client IP available on Vercel / proxies. */
+export function getTrustedClientIp(hdrs: Headers): string {
+  const vercelIp = hdrs.get("x-vercel-forwarded-for")?.split(",")[0]?.trim();
+  if (vercelIp) return vercelIp;
+  const cfIp = hdrs.get("cf-connecting-ip")?.trim();
+  if (cfIp) return cfIp;
+  const realIp = hdrs.get("x-real-ip")?.trim();
+  if (realIp) return realIp;
+  const forwarded = hdrs.get("x-forwarded-for")
+    ?.split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (forwarded && forwarded.length > 0) return forwarded[forwarded.length - 1];
+  return "local";
+}
+
+/** Signs an expiring admin preview link for wedding-invitation (`?preview=1&previewName=...&exp=...&sig=...`). */
+export async function buildSignedPreviewUrl(
+  baseUrl: string,
+  previewName: string,
+  ttlMs = 2 * 60 * 60 * 1000
+): Promise<string> {
+  const cleanBase = baseUrl.trim().replace(/\/+$/, "");
+  if (!cleanBase) return "";
+  const secret = (process.env.INVITATION_PREVIEW_SECRET || process.env.REVALIDATE_SECRET || "").trim();
+  const cleanName = previewName.trim().slice(0, 80);
+  const params = new URLSearchParams({ preview: "1" });
+  if (cleanName) params.set("previewName", cleanName);
+  if (secret) {
+    const exp = String(Date.now() + ttlMs);
+    const sig = await hmacHexWithKey(`preview-v1:${secret}`, `${exp}:${cleanName}`);
+    params.set("exp", exp);
+    params.set("sig", sig);
+  }
+  return `${cleanBase}/?${params.toString()}`;
 }
 
 function safeEqual(a: string, b: string): boolean {

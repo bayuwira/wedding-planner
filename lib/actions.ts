@@ -2,10 +2,19 @@
 
 import { randomInt } from "node:crypto";
 import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { assertSession, clearSessionCookie, setSessionCookie, verifyPin } from "./auth";
+import {
+  assertSession,
+  buildSignedPreviewUrl,
+  clearSessionCookie,
+  getTrustedClientIp,
+  setSessionCookie,
+  verifyPin,
+} from "./auth";
 import { getDb, getInvitationConfig } from "./db";
+import { checkPersistentRateLimit } from "./rate-limit";
 import {
   hasBlockedInviteWord,
   INVITE_CODE_ALPHABET,
@@ -32,18 +41,38 @@ function revalidateAll(...paths: string[]) {
 
 // --- Auth ---
 export async function loginWithPin(_prev: { error?: string }, formData: FormData): Promise<{ error?: string }> {
+  const ip = getTrustedClientIp(await headers());
+  const loginKey = `login:${ip}`;
+  const preCheck = await checkPersistentRateLimit(loginKey, 5, 900, 900, false);
+  if (!preCheck.allowed) {
+    const mins = Math.max(1, Math.ceil(preCheck.retryAfterSeconds / 60));
+    return { error: `Terlalu banyak percobaan PIN salah. Coba lagi dalam ${mins} menit.` };
+  }
+
   const pin = String(formData.get("pin") ?? "").trim();
   if (!/^\d{6}$/.test(pin)) {
     return { error: "Masukkan 6 digit angka PIN." };
   }
   const ok = await verifyPin(pin);
   if (!ok) {
-    // Brief fixed delay to deter rapid guessing
+    const bumped = await checkPersistentRateLimit(loginKey, 5, 900, 900, true);
     await new Promise((r) => setTimeout(r, 450));
-    return { error: "PIN salah. Coba lagi." };
+    if (!bumped.allowed) {
+      const mins = Math.max(1, Math.ceil(bumped.retryAfterSeconds / 60));
+      return { error: `Terlalu banyak percobaan PIN salah. Coba lagi dalam ${mins} menit.` };
+    }
+    return { error: `PIN salah. Sisa percobaan: ${bumped.remaining}.` };
   }
   await setSessionCookie();
   redirect("/");
+}
+
+export async function getSignedInvitationPreviewUrl(
+  baseUrl: string,
+  previewName: string
+): Promise<string> {
+  await assertSession();
+  return buildSignedPreviewUrl(baseUrl, previewName);
 }
 
 export async function logout() {

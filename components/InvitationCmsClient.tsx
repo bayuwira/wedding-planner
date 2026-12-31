@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import {
   ArrowDown,
   ArrowUp,
@@ -19,7 +19,12 @@ import {
   Sparkles,
   Trash2,
 } from "lucide-react";
-import { deleteWish, saveInvitationConfig, toggleWishVisibility } from "@/lib/actions";
+import {
+  deleteWish,
+  getSignedInvitationPreviewUrl,
+  saveInvitationConfig,
+  toggleWishVisibility,
+} from "@/lib/actions";
 import {
   formatDateTimeId,
   formatEventDateId,
@@ -122,14 +127,17 @@ export function InvitationCmsClient({
   initialConfig,
   settings,
   wishes,
+  initialPreviewUrl = "",
 }: {
   initialConfig: InvitationConfig;
   settings: Settings;
   wishes: WishRecord[];
+  initialPreviewUrl?: string;
 }) {
   const [tab, setTab] = useState<CmsTab>("content");
   const [cfg, setCfg] = useState<InvitationConfig>(initialConfig);
   const [previewGuestName, setPreviewGuestName] = useState("Bapak Budi Santoso");
+  const [previewUrl, setPreviewUrl] = useState(initialPreviewUrl);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [galleryBusy, setGalleryBusy] = useState<string | null>(null);
@@ -155,12 +163,26 @@ export function InvitationCmsClient({
     setCfg((prev) => ({ ...prev, [key]: value }));
   };
 
-  const previewUrl = useMemo(() => {
+  useEffect(() => {
     const base = cfg.invitation_base_url.trim().replace(/\/+$/, "");
-    if (!base) return "";
-    const params = new URLSearchParams({ preview: "1" });
-    if (previewGuestName.trim()) params.set("previewName", previewGuestName.trim());
-    return `${base}/?${params.toString()}`;
+    if (!base) {
+      setPreviewUrl("");
+      return;
+    }
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      void getSignedInvitationPreviewUrl(base, previewGuestName)
+        .then((signed) => {
+          if (!cancelled) setPreviewUrl(signed);
+        })
+        .catch(() => {
+          // Keep previous URL if session expired or network failed
+        });
+    }, 250);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
   }, [cfg.invitation_base_url, previewGuestName]);
 
   const handleSave = (e: React.FormEvent) => {
